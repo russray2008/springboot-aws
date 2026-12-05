@@ -4,7 +4,7 @@ name: springboot-aws
 
 services:
   db:
-    image: postgres:17
+    image: postgres:19
     container_name: springboot-aws
     environment:
       POSTGRES_DB: rds_demo
