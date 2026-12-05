@@ -2,5 +2,5 @@ package com.home.aws.rest.boot.exception;
 
 public class CustomerNotFoundException extends RuntimeException {
 
-	private static final long serialVersionUID = 2468434988680850339L;	
+	private static final long serialVersionUID = 2468434988680850339L;
 }

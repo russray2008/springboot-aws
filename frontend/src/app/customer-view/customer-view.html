@@ -1,0 +1,45 @@
+@if (loading()) {
+  <div class="text-center my-5">
+    <div class="spinner-border text-primary" style="width: 4rem; height: 4rem" role="status">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+  </div>
+} @else if (error(); as message) {
+  <div class="alert alert-warning" role="alert">{{ message }}</div>
+} @else if (customer(); as c) {
+  <div class="card border-primary">
+    <h3 class="card-header text-bg-primary h5">View Customer</h3>
+    <div class="card-body">
+      <div class="row g-4">
+        <dl class="col-md-6 row mb-0">
+          <dt class="col-sm-4">First name</dt>
+          <dd class="col-sm-8">{{ c.firstName }}</dd>
+          <dt class="col-sm-4">Last name</dt>
+          <dd class="col-sm-8">{{ c.lastName }}</dd>
+          <dt class="col-sm-4">Date of Birth</dt>
+          <dd class="col-sm-8">{{ c.dateOfBirth | date: 'dd-MM-yyyy' : 'UTC' }}</dd>
+          <dt class="col-sm-4">Photo</dt>
+          <dd class="col-sm-8">
+            <a [href]="c.customerImage.url" target="_blank" rel="noopener">
+              <img
+                [src]="c.customerImage.url"
+                [alt]="c.firstName"
+                class="img-thumbnail customer-photo"
+              />
+            </a>
+          </dd>
+        </dl>
+        <dl class="col-md-6 row mb-0">
+          <dt class="col-sm-4">Street</dt>
+          <dd class="col-sm-8">{{ c.address.street }}</dd>
+          <dt class="col-sm-4">Town</dt>
+          <dd class="col-sm-8">{{ c.address.town }}</dd>
+          <dt class="col-sm-4">County</dt>
+          <dd class="col-sm-8">{{ c.address.county }}</dd>
+          <dt class="col-sm-4">Postcode</dt>
+          <dd class="col-sm-8">{{ c.address.postcode }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+}

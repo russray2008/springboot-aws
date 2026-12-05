@@ -1,86 +1,63 @@
 package com.home.aws.rest.boot.service;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
+import java.time.Duration;
 import java.time.Instant;
 
-import org.joda.time.DateTime;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.amazonaws.HttpMethod;
-import com.amazonaws.services.s3.AmazonS3Client;
-import com.amazonaws.services.s3.model.DeleteObjectRequest;
-import com.amazonaws.services.s3.model.GeneratePresignedUrlRequest;
-import com.amazonaws.services.s3.model.PutObjectRequest;
 import com.home.aws.rest.boot.exception.FileArchiveServiceException;
 import com.home.aws.rest.boot.model.CustomerImage;
+
+import io.awspring.cloud.s3.ObjectMetadata;
+import io.awspring.cloud.s3.S3Template;
 
 @Service
 public class FileArchiveService {
 
-	@Autowired
-	private AmazonS3Client s3Client;
+	private final S3Template s3Template;
 
-	private static final String S3_BUCKET_NAME = "russray2008-java-aws-demo";
+	private final String bucketName;
 
+	public FileArchiveService(S3Template s3Template,
+			@Value("${app.s3.bucket:russray2008-java-aws-demo}") String bucketName) {
+		this.s3Template = s3Template;
+		this.bucketName = bucketName;
+	}
 
 	/**
-	 * Save image to S3 and return CustomerImage containing key and public URL
-	 * 
-	 * @param multipartFile
-	 * @return
-	 * @throws IOException
+	 * Saves an image to S3.
+	 *
+	 * @param multipartFile the uploaded image
+	 * @return the S3 key and a signed URL for reading the image, valid for seven days
+	 * @throws FileArchiveServiceException if the upload fails
 	 */
 	public CustomerImage saveFileToS3(MultipartFile multipartFile) throws FileArchiveServiceException {
 
-		try{
-			File fileToUpload = convertFromMultiPart(multipartFile);
-			String key = Instant.now().getEpochSecond() + "_" + fileToUpload.getName();
+		try (InputStream in = multipartFile.getInputStream()) {
+			String key = Instant.now().getEpochSecond() + "_" + multipartFile.getOriginalFilename();
 
 			/* save file */
-			s3Client.putObject(new PutObjectRequest(S3_BUCKET_NAME, key, fileToUpload));
+			s3Template.upload(bucketName, key, in,
+					ObjectMetadata.builder().contentType(multipartFile.getContentType()).build());
 
-			/* get signed URL (valid for one year) */
-			GeneratePresignedUrlRequest generatePresignedUrlRequest = new GeneratePresignedUrlRequest(S3_BUCKET_NAME, key);
-			generatePresignedUrlRequest.setMethod(HttpMethod.GET);
-			generatePresignedUrlRequest.setExpiration(DateTime.now().plusDays(7).toDate());
-
-			URL signedUrl = s3Client.generatePresignedUrl(generatePresignedUrlRequest); 
+			/* get signed URL (valid for seven days, the longest S3 allows) */
+			URL signedUrl = s3Template.createSignedGetURL(bucketName, key, Duration.ofDays(7));
 
 			return new CustomerImage(key, signedUrl.toString());
-		}
-		catch(Exception ex){			
+		} catch (Exception ex) {
 			throw new FileArchiveServiceException("An error occurred saving file to S3", ex);
-		}		
+		}
 	}
 
 	/**
-	 * Delete image from S3 using specified key
-	 * 
-	 * @param customerImage
+	 * Deletes an image from S3.
+	 *
+	 * @param customerImage the image to delete
 	 */
-	public void deleteImageFromS3(CustomerImage customerImage){
-		s3Client.deleteObject(new DeleteObjectRequest(S3_BUCKET_NAME, customerImage.getKey()));	
-	}
-
-	/**
-	 * Convert MultiPartFile to ordinary File
-	 * 
-	 * @param multipartFile
-	 * @return
-	 * @throws IOException
-	 */
-	private File convertFromMultiPart(MultipartFile multipartFile) throws IOException {
-
-		File file = new File(multipartFile.getOriginalFilename());
-		file.createNewFile(); 
-		FileOutputStream fos = new FileOutputStream(file); 
-		fos.write(multipartFile.getBytes());
-		fos.close(); 
-
-		return file;
+	public void deleteImageFromS3(CustomerImage customerImage) {
+		s3Template.deleteObject(bucketName, customerImage.getKey());
 	}
 }

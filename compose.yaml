@@ -1,0 +1,42 @@
+# Local services for the "local" Spring profile (src/main/resources/application-local.properties).
+# Start: docker compose up -d     Stop: docker compose down     Wipe data: docker compose down -v
+name: springboot-aws
+
+services:
+  db:
+    image: postgres:17
+    container_name: springboot-aws
+    environment:
+      POSTGRES_DB: rds_demo
+      POSTGRES_USER: springboot_aws
+      POSTGRES_PASSWORD: springboot_aws_local
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - springboot-aws-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U springboot_aws -d rds_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # S3 emulator standing in for the real bucket
+  s3:
+    image: adobe/s3mock:5.2.3
+    container_name: springboot-aws-s3
+    # The image's own user cannot write to a fresh named volume.
+    user: root
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: russray2008-java-aws-demo
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3data
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - springboot-aws-s3-data:/s3data
+    restart: unless-stopped
+
+volumes:
+  springboot-aws-data:
+  springboot-aws-s3-data:

@@ -1,0 +1,108 @@
+@if (loading()) {
+  <div class="text-center my-5">
+    <div class="spinner-border text-primary" style="width: 4rem; height: 4rem" role="status">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+  </div>
+} @else {
+  <div class="row mb-3">
+    <div class="col-md-4">
+      <label for="search" class="form-label">Search</label>
+      <input
+        id="search"
+        class="form-control"
+        type="search"
+        placeholder="First or last name"
+        [value]="searchText()"
+        (input)="search($any($event.target).value)"
+      />
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <div class="alert alert-danger" role="alert">{{ message }}</div>
+  }
+
+  <table class="table table-striped align-middle">
+    <thead>
+      <tr>
+        <th>First Name</th>
+        <th>Last Name</th>
+        <th>Date Of Birth</th>
+        <th>Photo</th>
+        <th></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (customer of visible(); track customer.id) {
+        <tr>
+          <td>{{ customer.firstName }}</td>
+          <td>{{ customer.lastName }}</td>
+          <td>{{ customer.dateOfBirth | date: 'dd-MM-yyyy' : 'UTC' }}</td>
+          <td>
+            <a [href]="customer.customerImage.url" target="_blank" rel="noopener">
+              <img
+                [src]="customer.customerImage.url"
+                [alt]="customer.firstName"
+                class="list-photo"
+              />
+            </a>
+          </td>
+          <td>
+            <a
+              [routerLink]="['/view-customer', customer.id]"
+              class="icon-link fs-4"
+              title="View Customer Details"
+            >
+              <i class="bi bi-zoom-in" aria-hidden="true"></i
+              ><span class="visually-hidden">View</span>
+            </a>
+          </td>
+          <td>
+            @if (deletingId() === customer.id) {
+              <span class="spinner-border spinner-border-sm text-primary" role="status">
+                <span class="visually-hidden">Deleting...</span>
+              </span>
+            } @else {
+              <button
+                type="button"
+                class="btn btn-link p-0 fs-4"
+                title="Delete Customer"
+                (click)="delete(customer)"
+                [disabled]="deletingId() !== null"
+              >
+                <i class="bi bi-x-circle" aria-hidden="true"></i
+                ><span class="visually-hidden">Delete</span>
+              </button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="text-body-secondary">
+            {{ searchText() ? 'No customers match your search.' : 'No customers yet.' }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  @if (pageCount() > 1) {
+    <nav aria-label="Customer pages">
+      <ul class="pagination">
+        <li class="page-item" [class.disabled]="page() === 1">
+          <button type="button" class="page-link" (click)="page.set(page() - 1)">&laquo;</button>
+        </li>
+        @for (p of pages(); track p) {
+          <li class="page-item" [class.active]="p === page()">
+            <button type="button" class="page-link" (click)="page.set(p)">{{ p }}</button>
+          </li>
+        }
+        <li class="page-item" [class.disabled]="page() === pageCount()">
+          <button type="button" class="page-link" (click)="page.set(page() + 1)">&raquo;</button>
+        </li>
+      </ul>
+    </nav>
+  }
+}

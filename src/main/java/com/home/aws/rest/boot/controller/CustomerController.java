@@ -1,111 +1,88 @@
 package com.home.aws.rest.boot.controller;
 
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
-import javax.servlet.http.HttpServletResponse;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.home.aws.rest.boot.exception.CustomerNotFoundException;
-import com.home.aws.rest.boot.exception.InvalidCustomerRequestException;
 import com.home.aws.rest.boot.model.Address;
 import com.home.aws.rest.boot.model.Customer;
 import com.home.aws.rest.boot.model.CustomerImage;
 import com.home.aws.rest.boot.repository.CustomerRepository;
 import com.home.aws.rest.boot.service.FileArchiveService;
 
-
-
-
 @RestController
 public class CustomerController {
 
-    @Autowired
-    private CustomerRepository customerRepository;
+	private final CustomerRepository customerRepository;
 
-    @Autowired
-    private FileArchiveService fileArchiveService;
+	private final FileArchiveService fileArchiveService;
 
+	public CustomerController(CustomerRepository customerRepository, FileArchiveService fileArchiveService) {
+		this.customerRepository = customerRepository;
+		this.fileArchiveService = fileArchiveService;
+	}
 
-    @RequestMapping(value = "/customers", method = RequestMethod.POST)
-    public @ResponseBody Customer createCustomer(
-            @RequestParam(value="firstName", required=true) String firstName,
-            @RequestParam(value="lastName", required=true) String lastName,
-            @RequestParam(value="dateOfBirth", required=true) @DateTimeFormat(pattern="yyyy-MM-dd") Date dateOfBirth,
-            @RequestParam(value="street", required=true) String street,
-            @RequestParam(value="town", required=true) String town,
-            @RequestParam(value="county", required=true) String county,
-            @RequestParam(value="postcode", required=true) String postcode,
-            @RequestParam(value="image", required=true) MultipartFile image) {
+	/**
+	 * Creates a customer, storing their photo in S3.
+	 *
+	 * @return the saved customer, including its id and a signed URL for the photo
+	 */
+	@PostMapping("/customers")
+	public Customer createCustomer(@RequestParam String firstName, @RequestParam String lastName,
+			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateOfBirth,
+			@RequestParam String street, @RequestParam String town, @RequestParam String county,
+			@RequestParam String postcode, @RequestParam MultipartFile image) {
 
-        CustomerImage customerImage = fileArchiveService.saveFileToS3(image);
-        Customer customer = new Customer(firstName, lastName, dateOfBirth, customerImage,
-                new Address(street, town, county, postcode));
+		CustomerImage customerImage = fileArchiveService.saveFileToS3(image);
+		Customer customer = new Customer(firstName, lastName, dateOfBirth, customerImage,
+				new Address(street, town, county, postcode));
+		return customerRepository.save(customer);
+	}
 
-        customerRepository.save(customer);
-        return customer;
-    }
+	/**
+	 * Gets a customer by id.
+	 *
+	 * @param customerId the customer id
+	 * @return the customer
+	 * @throws CustomerNotFoundException (HTTP 404) if there is no such customer
+	 */
+	@GetMapping("/customers/{customerId}")
+	public Customer getCustomer(@PathVariable long customerId) {
+		return customerRepository.findById(customerId).orElseThrow(CustomerNotFoundException::new);
+	}
 
-    /**
-     * Get customer using id. Returns HTTP 404 if customer not found
-     *
-     * @param customerId
-     * @return retrieved customer
-     */
-    @RequestMapping(value = "/customers/{customerId}", method = RequestMethod.GET)
-    public Customer getCustomer(@PathVariable("customerId") Long customerId) {
+	/**
+	 * Gets all customers.
+	 *
+	 * @return the customers
+	 */
+	@GetMapping("/customers")
+	public List<Customer> getCustomers() {
+		return customerRepository.findAll();
+	}
 
-		/* validate customer Id parameter */
-        if (null==customerId) {
-            throw new InvalidCustomerRequestException();
-        }
-
-
-        Customer customer = customerRepository.findOne(customerId);
-
-        if(null==customer){
-            throw new CustomerNotFoundException();
-        }
-
-        return customer;
-    }
-
-    /**
-     * Gets all customers.
-     *
-     * @return the customers
-     */
-    @RequestMapping(value = "/customers", method = RequestMethod.GET)
-    public List<Customer> getCustomers() {
-
-        return (List<Customer>) customerRepository.findAll();
-    }
-
-    /**
-     * Deletes the customer with given customer id if it exists and returns HTTP204.
-     *
-     * @param customerId the customer id
-     */
-    @RequestMapping(value = "/customers/{customerId}", method = RequestMethod.DELETE)
-    public void removeCustomer(@PathVariable("customerId") Long customerId, HttpServletResponse httpResponse) {
-
-        if(customerRepository.exists(customerId)){
-            Customer customer = customerRepository.findOne(customerId);
-            fileArchiveService.deleteImageFromS3(customer.getCustomerImage());
-            customerRepository.delete(customer);
-        }
-
-        httpResponse.setStatus(HttpStatus.NO_CONTENT.value());
-    }
-
+	/**
+	 * Deletes the customer and their photo if they exist. Returns HTTP 204 either way.
+	 *
+	 * @param customerId the customer id
+	 */
+	@DeleteMapping("/customers/{customerId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void removeCustomer(@PathVariable long customerId) {
+		customerRepository.findById(customerId).ifPresent(customer -> {
+			fileArchiveService.deleteImageFromS3(customer.getCustomerImage());
+			customerRepository.delete(customer);
+		});
+	}
 }
