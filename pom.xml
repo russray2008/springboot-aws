@@ -4,21 +4,65 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.springframwork</groupId>
-    <artifactId>springboot-aws</artifactId>
-    <version>0.1.0</version>
-    <packaging>jar</packaging>
-
-    <properties>
-        <java.version>1.8</java.version>
-        <jackson.mapper.version>1.9.13</jackson.mapper.version>
-        <spring-cloud-aws-version>1.1.3.RELEASE</spring-cloud-aws-version>
-    </properties>
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>1.5.1.RELEASE</version>
+        <version>4.2.0</version>
+        <relativePath/>
     </parent>
+
+    <groupId>org.springframwork</groupId>
+    <artifactId>springboot-aws</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <!--
+        mvn verify            Full build: compile with Error Prone, unit tests (Java + Angular), integration tests
+                              (real Tomcat, PostgreSQL and S3 in Docker via Testcontainers), coverage checks,
+                              formatting and lint checks. Needs Docker running.
+        mvn package -Pquick   Fast backend-only build: no tests, checks or front end.
+        mvn spotless:apply    Reformat the Java code.
+    -->
+
+    <properties>
+        <java.version>27</java.version>
+        <!-- Successor to the discontinued org.springframework.cloud:spring-cloud-aws 1.x -->
+        <spring-cloud-aws.version>4.2.2</spring-cloud-aws.version>
+
+        <error-prone.version>2.53.0</error-prone.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <spotless.version>3.12.0</spotless.version>
+        <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
+        <!-- Node.js used by the Maven build; downloaded into frontend/node, so no local install is needed -->
+        <node.version>v26.14.0</node.version>
+        <!-- "install" is quick when nothing changed; CI passes -Dnpm.install=ci for a clean, exact install -->
+        <npm.install>install</npm.install>
+
+        <!-- Minimum Java coverage (unit + integration tests combined); the build fails below these -->
+        <coverage.lines>0.80</coverage.lines>
+        <coverage.branches>0.70</coverage.branches>
+
+        <!-- Set to true (or use -Pquick) to skip formatting, lint and coverage checks -->
+        <skipChecks>false</skipChecks>
+        <skipTests>false</skipTests>
+        <spotless.check.skip>${skipChecks}</spotless.check.skip>
+        <jacoco.skip>${skipChecks}</jacoco.skip>
+        <!-- Empty default so the test argLine below still works when JaCoCo is skipped -->
+        <argLine></argLine>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.awspring.cloud</groupId>
+                <artifactId>spring-cloud-aws-dependencies</artifactId>
+                <version>${spring-cloud-aws.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -29,68 +73,104 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-aws-context</artifactId>
-            <version>${spring-cloud-aws-version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <version>1.16.14</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.codehaus.jackson</groupId>
-            <artifactId>jackson-mapper-asl</artifactId>
-            <version>${jackson.mapper.version}</version>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
+        <!-- S3 client (AWS SDK v2) and S3Template, configured from spring.cloud.aws.* properties -->
         <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-aws-jdbc</artifactId>
-            <version>${spring-cloud-aws-version}</version>
+            <groupId>io.awspring.cloud</groupId>
+            <artifactId>spring-cloud-aws-starter-s3</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>42.0.0.jre7</version>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>commons-io</groupId>
-            <artifactId>commons-io</artifactId>
-            <version>2.1</version>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
+
+        <!-- Tests -->
         <dependency>
-            <groupId>org.json</groupId>
-            <artifactId>json</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter</artifactId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
-
+        <!-- Version-free name (target/springboot-aws.jar), so scripts and the browser tests need no update per release -->
+        <finalName>${project.artifactId}</finalName>
         <plugins>
+            <!-- Compiles with Error Prone, which fails the build on common Java bug patterns -->
             <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
-                <version>1.5.1.RELEASE</version>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <showWarnings>true</showWarnings>
+                    <failOnWarning>true</failOnWarning>
+                    <compilerArgs>
+                        <arg>-Xlint:all,-processing,-serial</arg>
+                        <arg>-XDcompilePolicy=simple</arg>
+                        <arg>--should-stop=ifError=FLOW</arg>
+                        <arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -XepExcludedPaths:.*/generated-.*sources/.*</arg>
+                    </compilerArgs>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                        <path>
+                            <groupId>com.google.errorprone</groupId>
+                            <artifactId>error_prone_core</artifactId>
+                            <version>${error-prone.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+
+            <!-- Sets ${org.mockito:mockito-core:jar} so Mockito can be loaded as a Java agent (below) -->
+            <plugin>
+                <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
                     <execution>
-                        <goals>
-                            <goal>repackage</goal>
-                        </goals>
+                        <goals><goal>properties</goal></goals>
                     </execution>
-
                 </executions>
+            </plugin>
+
+            <!-- Unit tests: *Test.java. Integration tests: *IT.java, run by failsafe in the verify phase.
+                 @{argLine} carries the JaCoCo agent; Mockito is loaded as an agent because the JDK is phasing out
+                 agents that attach themselves at runtime. -->
+            <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                </configuration>
             </plugin>
             <plugin>
                 <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>
@@ -100,9 +180,151 @@
                     </execution>
                 </executions>
             </plugin>
+
+            <!-- Coverage: one agent records unit and integration tests into the same file; checked at verify -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.lines}</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.branches}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Java formatting (Eclipse formatter, same as the IDE). mvn spotless:apply fixes it. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <java>
+                        <eclipse>
+                            <file>${project.basedir}/config/eclipse-formatter.xml</file>
+                        </eclipse>
+                        <importOrder>
+                            <order>java|javax|jakarta,org,com,\#</order>
+                        </importOrder>
+                        <removeUnusedImports/>
+                        <trimTrailingWhitespace/>
+                        <endWithNewline/>
+                    </java>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals><goal>check</goal></goals>
+                        <phase>verify</phase>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Angular front end (frontend/): install, check, test, then build into target/classes/static -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>${frontend-maven-plugin.version}</version>
+                <configuration>
+                    <workingDirectory>frontend</workingDirectory>
+                    <nodeVersion>${node.version}</nodeVersion>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node-and-npm</id>
+                        <!-- initialize: first in the build, so the checks in process-sources have Node.js -->
+                        <phase>initialize</phase>
+                        <goals><goal>install-node-and-npm</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>npm-install</id>
+                        <phase>initialize</phase>
+                        <goals><goal>npm</goal></goals>
+                        <configuration><arguments>${npm.install} --no-audit --no-fund</arguments></configuration>
+                    </execution>
+                    <execution>
+                        <id>frontend-format-check</id>
+                        <goals><goal>npm</goal></goals>
+                        <phase>process-sources</phase>
+                        <configuration>
+                            <skip>${skipChecks}</skip>
+                            <arguments>run format:check</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>frontend-lint</id>
+                        <goals><goal>npm</goal></goals>
+                        <phase>process-sources</phase>
+                        <configuration>
+                            <skip>${skipChecks}</skip>
+                            <arguments>run lint</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>frontend-unit-tests</id>
+                        <goals><goal>npm</goal></goals>
+                        <phase>test</phase>
+                        <configuration>
+                            <skip>${skipTests}</skip>
+                            <arguments>run test:ci</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>ng-build</id>
+                        <goals><goal>npm</goal></goals>
+                        <phase>prepare-package</phase>
+                        <configuration><arguments>run build</arguments></configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
         </plugins>
     </build>
 
-
+    <profiles>
+        <!-- mvn package -Pquick: backend only, for fast edit-compile-run loops. The jar has no front end. -->
+        <profile>
+            <id>quick</id>
+            <properties>
+                <skipTests>true</skipTests>
+                <skipChecks>true</skipChecks>
+                <skip.installnodenpm>true</skip.installnodenpm>
+                <skip.npm>true</skip.npm>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>

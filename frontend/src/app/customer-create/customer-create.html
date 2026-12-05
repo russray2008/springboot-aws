@@ -1,0 +1,125 @@
+<div class="card border-primary">
+  <h3 class="card-header text-bg-primary h5">Create Customer</h3>
+  <div class="card-body">
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <div class="row g-4">
+        <div class="col-md-6">
+          <div class="row mb-3">
+            <label for="firstName" class="col-sm-3 col-form-label">First name</label>
+            <div class="col-sm-9">
+              <input
+                id="firstName"
+                class="form-control"
+                formControlName="firstName"
+                placeholder="First name..."
+                [class.is-invalid]="invalid('firstName')"
+              />
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="lastName" class="col-sm-3 col-form-label">Last name</label>
+            <div class="col-sm-9">
+              <input
+                id="lastName"
+                class="form-control"
+                formControlName="lastName"
+                placeholder="Last name..."
+                [class.is-invalid]="invalid('lastName')"
+              />
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="dateOfBirth" class="col-sm-3 col-form-label">Date of Birth</label>
+            <div class="col-sm-9">
+              <input
+                id="dateOfBirth"
+                type="date"
+                class="form-control"
+                formControlName="dateOfBirth"
+                [class.is-invalid]="invalid('dateOfBirth')"
+              />
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="image" class="col-sm-3 col-form-label">Image</label>
+            <div class="col-sm-9">
+              <input
+                id="image"
+                type="file"
+                accept="image/*"
+                class="form-control"
+                (change)="onImageSelected($event)"
+                [class.is-invalid]="imageTooLarge() || (form.touched && !image())"
+              />
+              @if (imageTooLarge()) {
+                <div class="invalid-feedback">The photo must be 10 MB or smaller.</div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="row mb-3">
+            <label for="street" class="col-sm-3 col-form-label">Street</label>
+            <div class="col-sm-9">
+              <input
+                id="street"
+                class="form-control"
+                formControlName="street"
+                placeholder="Street..."
+                [class.is-invalid]="invalid('street')"
+              />
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="town" class="col-sm-3 col-form-label">Town</label>
+            <div class="col-sm-9">
+              <input
+                id="town"
+                class="form-control"
+                formControlName="town"
+                placeholder="Town..."
+                [class.is-invalid]="invalid('town')"
+              />
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="county" class="col-sm-3 col-form-label">County</label>
+            <div class="col-sm-9">
+              <input
+                id="county"
+                class="form-control"
+                formControlName="county"
+                placeholder="County..."
+                [class.is-invalid]="invalid('county')"
+              />
+            </div>
+          </div>
+          <div class="row mb-3">
+            <label for="postcode" class="col-sm-3 col-form-label">Postcode</label>
+            <div class="col-sm-9">
+              <input
+                id="postcode"
+                class="form-control"
+                formControlName="postcode"
+                placeholder="Postcode..."
+                [class.is-invalid]="invalid('postcode')"
+              />
+            </div>
+          </div>
+          <div class="text-end">
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              }
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
+      @if (error(); as message) {
+        <div class="alert alert-danger mt-3 mb-0" role="alert">{{ message }}</div>
+      }
+    </form>
+  </div>
+</div>
