@@ -39,14 +39,33 @@ Then open http://localhost:8080/spring-boot-aws/. In Eclipse, use the `springboo
 
 #### Moving local data from PostgreSQL 17
 
-The database now runs PostgreSQL 19 and keeps its data in a new Docker volume, `springboot-aws_springboot-aws-postgres`. PostgreSQL cannot open another major version's files, so the old volume (`springboot-aws_springboot-aws-data`) is left alone. To bring existing customers across, export them from PostgreSQL 17 before switching:
+The database now runs PostgreSQL 19 and keeps its data in a new Docker volume, `springboot-aws_springboot-aws-postgres`. PostgreSQL cannot open another major version's files, so the old volume (`springboot-aws_springboot-aws-data`) is left alone. To bring existing customers across:
 
-```
-docker exec springboot-aws pg_dump -U springboot_aws -d rds_demo --clean --if-exists > rds_demo.sql   # while 17 is still running
-docker compose up -d                                                                               # starts 19 on the new volume
-docker exec -i springboot-aws psql -U springboot_aws -d rds_demo < rds_demo.sql
-docker volume rm springboot-aws_springboot-aws-data                                                 # once you are happy
-```
+1. Stop the Spring Boot app, so nothing changes the data during the move.
+2. While PostgreSQL 17 is still running, export the database. The file goes in your home folder, outside the repository, because it contains customer data:
+
+   ```
+   docker exec springboot-aws pg_dump -U springboot_aws -d rds_demo --clean --if-exists > ~/rds_demo.sql
+   ```
+
+3. Start PostgreSQL 19 on the new volume; `--wait` returns once it accepts connections:
+
+   ```
+   docker compose up -d --wait
+   ```
+
+4. Load the export. `ON_ERROR_STOP` makes `psql` stop and fail at the first error instead of carrying on with a partial restore:
+
+   ```
+   docker exec -i springboot-aws psql -v ON_ERROR_STOP=1 -U springboot_aws -d rds_demo < ~/rds_demo.sql
+   ```
+
+5. Check your customers in the app. Then delete the export and the old volume. `docker compose down -v` does not remove the old volume, because `compose.yaml` no longer names it:
+
+   ```
+   rm ~/rds_demo.sql
+   docker volume rm springboot-aws_springboot-aws-data
+   ```
 
 Photos are stored in the S3 emulator's own volume, which is unchanged.
 
