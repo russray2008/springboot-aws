@@ -18,6 +18,12 @@ updates:
         patterns: ['@angular/*', '@angular-devkit/*', 'angular-eslint']
       npm:
         update-types: [minor, patch]
+    ignore:
+      # Angular supports only certain TypeScript majors (Angular 22.3: TypeScript 6), so a
+      # TypeScript major on its own fails to install. Move it by hand with the Angular version
+      # that supports it.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
