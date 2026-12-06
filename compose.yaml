@@ -4,7 +4,7 @@ name: springboot-aws
 
 services:
   db:
-    image: postgres:17
+    image: postgres:19
     container_name: springboot-aws
     environment:
       POSTGRES_DB: rds_demo
@@ -13,7 +13,9 @@ services:
     ports:
       - "127.0.0.1:5434:5432"
     volumes:
-      - springboot-aws-data:/var/lib/postgresql/data
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql/<version>/docker,
+      # so the volume is mounted one level up.
+      - springboot-aws-postgres:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U springboot_aws -d rds_demo"]
       interval: 5s
@@ -38,5 +40,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  springboot-aws-data:
+  springboot-aws-postgres:
   springboot-aws-s3-data:

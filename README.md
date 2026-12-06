@@ -21,7 +21,7 @@ What `./mvnw verify` checks:
 - **Static analysis:** the Java code is compiled with [Error Prone](https://errorprone.info), and any compiler or Error Prone warning fails the build. The Angular code is checked by angular-eslint, including its accessibility rules.
 - **Formatting:** Spotless (Eclipse formatter, settings in `config/eclipse-formatter.xml`) for Java, Prettier for Angular.
 - **Unit tests:** JUnit 5 and Mockito for Java (`*Test.java`), Vitest for Angular (`*.spec.ts`).
-- **Integration tests** (`*IT.java`): start the whole app on its embedded Tomcat, with PostgreSQL 17 and an S3 emulator in throwaway Docker containers (Testcontainers). They cover the full customer lifecycle and the server configuration: context path, upload size limits, error statuses, health check and the bundled front end.
+- **Integration tests** (`*IT.java`): start the whole app on its embedded Tomcat, with PostgreSQL 19 and an S3 emulator in throwaway Docker containers (Testcontainers). They cover the full customer lifecycle and the server configuration: context path, upload size limits, error statuses, health check and the bundled front end.
 - **Coverage:** JaCoCo for Java (unit and integration tests combined; at least 80% of lines and 70% of branches) and Vitest for Angular (at least 80% of statements, functions and lines, and 75% of branches). Reports: `target/site/jacoco/index.html` and `frontend/coverage/index.html`.
 
 GitHub Actions (`.github/workflows/build.yml`) runs `verify` and the browser tests on every push and pull request, and keeps the reports as a downloadable artifact. Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for Maven, npm, GitHub Actions and the Docker images.
@@ -36,6 +36,19 @@ docker compose up -d                                   # PostgreSQL (port 5434) 
 ```
 
 Then open http://localhost:8080/spring-boot-aws/. In Eclipse, use the `springboot-aws (local)` run configuration (run `./mvnw package -DskipTests` once first so the front end is built).
+
+#### Moving local data from PostgreSQL 17
+
+The database now runs PostgreSQL 19 and keeps its data in a new Docker volume, `springboot-aws_springboot-aws-postgres`. PostgreSQL cannot open another major version's files, so the old volume (`springboot-aws_springboot-aws-data`) is left alone. To bring existing customers across, export them from PostgreSQL 17 before switching:
+
+```
+docker exec springboot-aws pg_dump -U springboot_aws -d rds_demo --clean --if-exists > rds_demo.sql   # while 17 is still running
+docker compose up -d                                                                               # starts 19 on the new volume
+docker exec -i springboot-aws psql -U springboot_aws -d rds_demo < rds_demo.sql
+docker volume rm springboot-aws_springboot-aws-data                                                 # once you are happy
+```
+
+Photos are stored in the S3 emulator's own volume, which is unchanged.
 
 ### Working on the front end
 

@@ -46,7 +46,7 @@ class CustomerApiIT {
 
 	@Container
 	@ServiceConnection
-	static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17");
+	static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:19");
 
 	@Container
 	static GenericContainer<?> s3 = new GenericContainer<>("adobe/s3mock:5.2.3")
